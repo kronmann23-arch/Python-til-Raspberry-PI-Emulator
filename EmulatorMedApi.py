@@ -10,7 +10,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 sense = SenseHat()
 
 # Ret port og adresse til jeres kørende RollPlayREST API
-API_URL = "https://10.200.161.178:7282/api/DiceRoll"
+API_URL = "https://rollplayrest20261130125904-azhvbth8edc9avbt.norwayeast-01.azurewebsites.net/api/DiceRoll"
 
 ROED = (255, 0, 0)     # Spiller 1
 BLAA = (0, 100, 255)   # Spiller 2
