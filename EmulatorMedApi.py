@@ -1,6 +1,5 @@
 from sense_hat import SenseHat
 import time
-import random
 import requests
 import urllib3
 
@@ -11,6 +10,7 @@ sense = SenseHat()
 
 # Ret port og adresse til jeres kørende RollPlayREST API
 API_URL = "https://rollplayrest20261130125904-azhvbth8edc9avbt.norwayeast-01.azurewebsites.net/api/DiceRoll"
+RANDOM_ORG_URL = "https://www.random.org/integers/?num=1&min=1&max=6&col=1&base=10&format=plain&rnd=new"
 
 ROED = (255, 0, 0)     # Spiller 1
 BLAA = (0, 100, 255)   # Spiller 2
@@ -105,6 +105,21 @@ def send_slag_til_api(spiller, slag):
     except requests.exceptions.RequestException as ex:
         print("Kunne ikke forbinde til API'et:", ex)
 
+def hent_terning_fra_random_org():
+    """Henter et terningekast fra RANDOM.ORG."""
+    response = requests.get(RANDOM_ORG_URL, timeout=5)
+    response.raise_for_status()
+
+    try:
+        slag = int(response.text.strip())
+    except ValueError as ex:
+        raise ValueError("RANDOM.ORG returnerede ikke et heltal.") from ex
+
+    if not 1 <= slag <= 6:
+        raise ValueError("RANDOM.ORG returnerede et ugyldigt terningetal: {}".format(slag))
+
+    return slag
+
 # --- START ---
 spiller = 1
 vis_spiller_klar(spiller)
@@ -120,22 +135,26 @@ while True:
     px, py, pz = nx, ny, nz
 
     if bevaegelse > 0.35:
-        slag = random.randint(1, 6)
-        farve = ROED if spiller == 1 else BLAA
+        try:
+            slag = hent_terning_fra_random_org()
+        except (requests.exceptions.RequestException, ValueError) as ex:
+            print("Kunne ikke hente terningekast fra RANDOM.ORG:", ex)
+        else:
+            farve = ROED if spiller == 1 else BLAA
 
-        print("Spiller " + str(spiller) + " slog: " + str(slag))
+            print("Spiller " + str(spiller) + " slog: " + str(slag))
 
-        send_slag_til_api(spiller, slag)
+            send_slag_til_api(spiller, slag)
 
-        # Viser kun det ene terningekast i 2 sekunder
-        tegn_terning(slag, farve)
-        time.sleep(2.0)
+            # Viser kun det ene terningekast i 2 sekunder
+            tegn_terning(slag, farve)
+            time.sleep(2.0)
 
-        # Skift tur til den anden spiller
-        spiller = 2 if spiller == 1 else 1
-        vis_spiller_klar(spiller)
+            # Skift tur til den anden spiller
+            spiller = 2 if spiller == 1 else 1
+            vis_spiller_klar(spiller)
 
-        nulstil = sense.get_accelerometer_raw()
-        px, py, pz = nulstil['x'], nulstil['y'], nulstil['z']
+            nulstil = sense.get_accelerometer_raw()
+            px, py, pz = nulstil['x'], nulstil['y'], nulstil['z']
 
     time.sleep(0.1)
