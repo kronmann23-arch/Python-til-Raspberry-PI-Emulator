@@ -93,6 +93,7 @@ def vis_spiller_klar(spiller):
 def send_slag_til_api(spiller, slag):
     """Sender et terningeslag til ASP.NET Core DiceRollController"""
     payload = {
+        "diceGameId": DICE_GAME_ID,
         "playerNumber": spiller,
         "value": slag
     }
