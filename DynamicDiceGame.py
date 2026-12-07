@@ -166,8 +166,24 @@ def send_slag_til_api(spil_id, spiller, slag):
     except requests.exceptions.RequestException as ex:
         print("Kunne ikke forbinde til API'et:", ex)
 
+def beregn_rundepoint(kast_spiller_1, kast_spiller_2):
+    """Giver rundens samlede antal oejne til spilleren med den hoejeste sum."""
+    sum_spiller_1 = sum(kast_spiller_1)
+    sum_spiller_2 = sum(kast_spiller_2)
+    bordets_oejne = sum_spiller_1 + sum_spiller_2
+
+    if sum_spiller_1 == sum_spiller_2:
+        return None, 0, sum_spiller_1, sum_spiller_2
+    if sum_spiller_1 > sum_spiller_2:
+        return 1, bordets_oejne, sum_spiller_1, sum_spiller_2
+    return 2, bordets_oejne, sum_spiller_1, sum_spiller_2
+
 # --- START ---
 spiller = 1
+point_spiller_1 = 0
+point_spiller_2 = 0
+kast_i_runden = {1: [], 2: []}
+runde_spil = None
 vis_spiller_klar(spiller)
 
 forrige = sense.get_accelerometer_raw()
@@ -181,16 +197,20 @@ while True:
     px, py, pz = nx, ny, nz
 
     if bevaegelse > 0.35:
-        spil = hent_aktivt_spil()
+        spil = hent_aktivt_spil() if spiller == 1 else runde_spil
         if spil is None:
             nulstil = sense.get_accelerometer_raw()
             px, py, pz = nulstil['x'], nulstil['y'], nulstil['z']
             time.sleep(0.1)
             continue
 
+        if spiller == 1:
+            runde_spil = spil
+
         spil_id, terningesider = spil
         farve = ROED if spiller == 1 else BLAA
         slag = [random.randint(1, sider) for sider in terningesider]
+        kast_i_runden[spiller] = slag
 
         print("Spiller " + str(spiller) + " slog: " + str(slag))
 
@@ -202,6 +222,42 @@ while True:
             send_slag_til_api(spil_id, spiller, vaerdi)
             tegn_terning(vaerdi, farve)
             time.sleep(2.0)
+
+        if spiller == 2:
+            vinder, rundepoint, sum_spiller_1, sum_spiller_2 = beregn_rundepoint(
+                kast_i_runden[1], kast_i_runden[2]
+            )
+            bordets_oejne = sum_spiller_1 + sum_spiller_2
+            if vinder == 1:
+                point_spiller_1 += rundepoint
+                print(
+                    f"Spiller 1 vinder runden ({sum_spiller_1}-{sum_spiller_2}) "
+                    f"og faar {rundepoint} point."
+                )
+                print(f"Samlet score: Spiller 1: {point_spiller_1}, Spiller 2: {point_spiller_2}")
+                sense.show_message(
+                    f"P1 +{rundepoint}", text_colour=ROED, scroll_speed=0.1
+                )
+            elif vinder == 2:
+                point_spiller_2 += rundepoint
+                print(
+                    f"Spiller 2 vinder runden ({sum_spiller_2}-{sum_spiller_1}) "
+                    f"og faar {rundepoint} point."
+                )
+                print(f"Samlet score: Spiller 1: {point_spiller_1}, Spiller 2: {point_spiller_2}")
+                sense.show_message(
+                    f"P2 +{rundepoint}", text_colour=BLAA, scroll_speed=0.1
+                )
+            else:
+                print(
+                    f"Uafgjort ({sum_spiller_1}-{sum_spiller_2}); "
+                    "ingen faar point."
+                )
+                print(f"Samlet score: Spiller 1: {point_spiller_1}, Spiller 2: {point_spiller_2}")
+
+            print(f"Bordets samlede antal oejne: {bordets_oejne}")
+            kast_i_runden = {1: [], 2: []}
+            runde_spil = None
 
         # Skift foerst spiller, naar alle spillerens terninger er vist.
         spiller = 2 if spiller == 1 else 1
