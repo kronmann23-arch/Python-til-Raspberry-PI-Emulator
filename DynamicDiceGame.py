@@ -1,0 +1,213 @@
+from sense_hat import SenseHat
+import time
+import random
+import requests
+import urllib3
+
+# Slå advarsler om selvsigneret HTTPS-certifikat fra under lokal udvikling
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
+sense = SenseHat()
+
+# Ret adressen til jeres kørende RollPlayREST API
+BASE_URL = "https://rollplayrest20261130125904-azhvbth8edc9avbt.norwayeast-01.azurewebsites.net"
+DICEROLL_URL = f"{BASE_URL}/api/DiceRoll"
+DICEGAME_URL = f"{BASE_URL}/api/DiceGame"
+
+ROED = (255, 0, 0)     # Spiller 1
+BLAA = (0, 100, 255)   # Spiller 2
+SORT = (0, 0, 0)
+
+def tegn_terning(tal, farve):
+    """Tegner rigtige terningeoejne paa 8x8 LED-skaermen"""
+    S = SORT
+    O = farve
+
+    terninger = {
+        1: [
+            S,S,S,S,S,S,S,S,
+            S,S,S,S,S,S,S,S,
+            S,S,S,S,S,S,S,S,
+            S,S,S,O,O,S,S,S,
+            S,S,S,O,O,S,S,S,
+            S,S,S,S,S,S,S,S,
+            S,S,S,S,S,S,S,S,
+            S,S,S,S,S,S,S,S
+        ],
+        2: [
+            S,S,S,S,S,S,S,S,
+            S,O,O,S,S,S,S,S,
+            S,O,O,S,S,S,S,S,
+            S,S,S,S,S,S,S,S,
+            S,S,S,S,S,S,S,S,
+            S,S,S,S,S,O,O,S,
+            S,S,S,S,S,O,O,S,
+            S,S,S,S,S,S,S,S
+        ],
+        3: [
+            O,O,S,S,S,S,S,S,
+            O,O,S,S,S,S,S,S,
+            S,S,S,S,S,S,S,S,
+            S,S,S,O,O,S,S,S,
+            S,S,S,O,O,S,S,S,
+            S,S,S,S,S,S,S,S,
+            S,S,S,S,S,S,O,O,
+            S,S,S,S,S,S,O,O
+        ],
+        4: [
+            S,S,S,S,S,S,S,S,
+            S,O,O,S,S,O,O,S,
+            S,O,O,S,S,O,O,S,
+            S,S,S,S,S,S,S,S,
+            S,S,S,S,S,S,S,S,
+            S,O,O,S,S,O,O,S,
+            S,O,O,S,S,O,O,S,
+            S,S,S,S,S,S,S,S
+        ],
+        5: [
+            O,O,S,S,S,S,O,O,
+            O,O,S,S,S,S,O,O,
+            S,S,S,S,S,S,S,S,
+            S,S,S,O,O,S,S,S,
+            S,S,S,O,O,S,S,S,
+            S,S,S,S,S,S,S,S,
+            O,O,S,S,S,S,O,O,
+            O,O,S,S,S,S,O,O
+        ],
+        6: [
+            S,O,O,S,S,O,O,S,
+            S,O,O,S,S,O,O,S,
+            S,S,S,S,S,S,S,S,
+            S,O,O,S,S,O,O,S,
+            S,O,O,S,S,O,O,S,
+            S,S,S,S,S,S,S,S,
+            S,O,O,S,S,O,O,S,
+            S,O,O,S,S,O,O,S
+        ]
+    }
+    if tal in terninger:
+        sense.set_pixels(terninger[tal])
+    else:
+        sense.show_message(str(tal), text_colour=farve, scroll_speed=0.1)
+
+def vis_spiller_klar(spiller):
+    farve = ROED if spiller == 1 else BLAA
+    sense.clear(farve)
+    print("\nSpiller " + str(spiller) + "'s tur - Bevaeg den virtuelle Pi frem og tilbage!")
+
+def hent_aktivt_spil():
+    """Henter nyeste spil med terninger og deres antal sider fra API'et."""
+    try:
+        response = requests.get(DICEGAME_URL, timeout=5, verify=False)
+
+        # 204 No Content = der er endnu ikke oprettet nogen spil
+        if response.status_code == 204:
+            print("Der findes intet spil endnu - opret et spil i frontend'en først.")
+            return None
+
+        if response.status_code != 200:
+            print(f"Kunne ikke hente spil (status {response.status_code})")
+            return None
+
+        spil = response.json()
+        if not isinstance(spil, list):
+            print("API'et returnerede et ugyldigt spilformat.")
+            return None
+
+        spil_med_id = [
+            s for s in spil
+            if isinstance(s, dict) and isinstance(s.get("id"), int)
+        ]
+        if not spil_med_id:
+            print("Der findes intet spil endnu - opret et spil i frontend'en først.")
+            return None
+
+        # Det nyeste spil er det med hoejest id.
+        aktivt_spil = max(spil_med_id, key=lambda s: s["id"])
+        if not isinstance(aktivt_spil.get("numberOfDice"), list):
+            print("Spillet fra API'et har ugyldige terningedata.")
+            return None
+        if not aktivt_spil["numberOfDice"]:
+            print("Der er ingen terninger konfigureret i det nyeste spil.")
+            return None
+
+        try:
+            spil_id = int(aktivt_spil["id"])
+            terningesider = [
+                int(terning["sides"]) for terning in aktivt_spil["numberOfDice"]
+            ]
+        except (KeyError, TypeError, ValueError):
+            print("Spillet fra API'et har ugyldige terningedata.")
+            return None
+
+        if not terningesider or any(sider < 1 for sider in terningesider):
+            print("Spillet fra API'et har ugyldige terningedata.")
+            return None
+
+        return spil_id, terningesider
+
+    except requests.exceptions.RequestException as ex:
+        print("Kunne ikke forbinde til API'et:", ex)
+        return None
+
+def send_slag_til_api(spil_id, spiller, slag):
+    """Sender et terningeslag til DiceRollController, knyttet til et bestemt spil"""
+    payload = {
+        "diceGameId": spil_id,
+        "playerNumber": spiller,
+        "value": slag
+    }
+    try:
+        response = requests.post(DICEROLL_URL, json=payload, timeout=5, verify=False)
+        if response.status_code == 201:
+            print("Gemt i API (201 Created):", response.json())
+        else:
+            print(f"API svarede med status {response.status_code}: {response.text}")
+    except requests.exceptions.RequestException as ex:
+        print("Kunne ikke forbinde til API'et:", ex)
+
+# --- START ---
+spiller = 1
+vis_spiller_klar(spiller)
+
+forrige = sense.get_accelerometer_raw()
+px, py, pz = forrige['x'], forrige['y'], forrige['z']
+
+while True:
+    nu = sense.get_accelerometer_raw()
+    nx, ny, nz = nu['x'], nu['y'], nu['z']
+
+    bevaegelse = abs(nx - px) + abs(ny - py) + abs(nz - pz)
+    px, py, pz = nx, ny, nz
+
+    if bevaegelse > 0.35:
+        spil = hent_aktivt_spil()
+        if spil is None:
+            nulstil = sense.get_accelerometer_raw()
+            px, py, pz = nulstil['x'], nulstil['y'], nulstil['z']
+            time.sleep(0.1)
+            continue
+
+        spil_id, terningesider = spil
+        farve = ROED if spiller == 1 else BLAA
+        slag = [random.randint(1, sider) for sider in terningesider]
+
+        print("Spiller " + str(spiller) + " slog: " + str(slag))
+
+        for terning_nr, vaerdi in enumerate(slag, start=1):
+            print(
+                "Spiller " + str(spiller) + ", terning "
+                + str(terning_nr) + ": " + str(vaerdi)
+            )
+            send_slag_til_api(spil_id, spiller, vaerdi)
+            tegn_terning(vaerdi, farve)
+            time.sleep(2.0)
+
+        # Skift foerst spiller, naar alle spillerens terninger er vist.
+        spiller = 2 if spiller == 1 else 1
+        vis_spiller_klar(spiller)
+
+        nulstil = sense.get_accelerometer_raw()
+        px, py, pz = nulstil['x'], nulstil['y'], nulstil['z']
+
+    time.sleep(0.1)
