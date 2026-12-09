@@ -21,77 +21,15 @@ TILLADTE_TERNINGESIDER = (4, 6, 8, 10, 12, 20)
 
 ROED = (255, 0, 0)     # Spiller 1
 BLAA = (0, 100, 255)   # Spiller 2
-SORT = (0, 0, 0)
 
 def tegn_terning(tal, farve):
-    """Tegner rigtige terningeoejne paa 8x8 LED-skaermen"""
-    S = SORT
-    O = farve
+    """Viser terningens vaerdi som tal paa 8x8 LED-skaermen.
 
-    terninger = {
-        1: [
-            S,S,S,S,S,S,S,S,
-            S,S,S,S,S,S,S,S,
-            S,S,S,S,S,S,S,S,
-            S,S,S,O,O,S,S,S,
-            S,S,S,O,O,S,S,S,
-            S,S,S,S,S,S,S,S,
-            S,S,S,S,S,S,S,S,
-            S,S,S,S,S,S,S,S
-        ],
-        2: [
-            S,S,S,S,S,S,S,S,
-            S,O,O,S,S,S,S,S,
-            S,O,O,S,S,S,S,S,
-            S,S,S,S,S,S,S,S,
-            S,S,S,S,S,S,S,S,
-            S,S,S,S,S,O,O,S,
-            S,S,S,S,S,O,O,S,
-            S,S,S,S,S,S,S,S
-        ],
-        3: [
-            O,O,S,S,S,S,S,S,
-            O,O,S,S,S,S,S,S,
-            S,S,S,S,S,S,S,S,
-            S,S,S,O,O,S,S,S,
-            S,S,S,O,O,S,S,S,
-            S,S,S,S,S,S,S,S,
-            S,S,S,S,S,S,O,O,
-            S,S,S,S,S,S,O,O
-        ],
-        4: [
-            S,S,S,S,S,S,S,S,
-            S,O,O,S,S,O,O,S,
-            S,O,O,S,S,O,O,S,
-            S,S,S,S,S,S,S,S,
-            S,S,S,S,S,S,S,S,
-            S,O,O,S,S,O,O,S,
-            S,O,O,S,S,O,O,S,
-            S,S,S,S,S,S,S,S
-        ],
-        5: [
-            O,O,S,S,S,S,O,O,
-            O,O,S,S,S,S,O,O,
-            S,S,S,S,S,S,S,S,
-            S,S,S,O,O,S,S,S,
-            S,S,S,O,O,S,S,S,
-            S,S,S,S,S,S,S,S,
-            O,O,S,S,S,S,O,O,
-            O,O,S,S,S,S,O,O
-        ],
-        6: [
-            S,O,O,S,S,O,O,S,
-            S,O,O,S,S,O,O,S,
-            S,S,S,S,S,S,S,S,
-            S,O,O,S,S,O,O,S,
-            S,O,O,S,S,O,O,S,
-            S,S,S,S,S,S,S,S,
-            S,O,O,S,S,O,O,S,
-            S,O,O,S,S,O,O,S
-        ]
-    }
-    if tal in terninger:
-        sense.set_pixels(terninger[tal])
+    Et ciffer (1-9) staar stille paa skaermen; tal med to cifre (10-20)
+    er for brede til skaermen og ruller derfor forbi.
+    """
+    if tal < 10:
+        sense.show_letter(str(tal), text_colour=farve)
     else:
         sense.show_message(str(tal), text_colour=farve, scroll_speed=0.1)
 
