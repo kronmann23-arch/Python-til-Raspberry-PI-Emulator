@@ -1,6 +1,5 @@
 from sense_hat import SenseHat
 import time
-import random
 import requests
 import urllib3
 
@@ -13,6 +12,12 @@ sense = SenseHat()
 BASE_URL = "https://rollplayrest20261130125904-azhvbth8edc9avbt.norwayeast-01.azurewebsites.net"
 DICEROLL_URL = f"{BASE_URL}/api/DiceRoll"
 DICEGAME_URL = f"{BASE_URL}/api/DiceGame"
+
+# Terningekast hentes fra RANDOM.ORG's HTTP-interface (ingen API-noegle kraeves)
+RANDOM_ORG_URL = "https://www.random.org/integers/"
+
+# Samme terningetyper som frontend'en tilbyder (DICE_SIDE_OPTIONS i src/game/rolls.js)
+TILLADTE_TERNINGESIDER = (4, 6, 8, 10, 12, 20)
 
 ROED = (255, 0, 0)     # Spiller 1
 BLAA = (0, 100, 255)   # Spiller 2
@@ -140,8 +145,14 @@ def hent_aktivt_spil():
             print("Spillet fra API'et har ugyldige terningedata.")
             return None
 
-        if not terningesider or any(sider < 1 for sider in terningesider):
-            print("Spillet fra API'et har ugyldige terningedata.")
+        ugyldige_sider = sorted(
+            {sider for sider in terningesider if sider not in TILLADTE_TERNINGESIDER}
+        )
+        if ugyldige_sider:
+            print(
+                f"Spillet bruger en ukendt terningetype: {ugyldige_sider}. "
+                f"Tilladte typer: {', '.join(f'D{s}' for s in TILLADTE_TERNINGESIDER)}."
+            )
             return None
 
         return spil_id, terningesider
@@ -149,6 +160,56 @@ def hent_aktivt_spil():
     except requests.exceptions.RequestException as ex:
         print("Kunne ikke forbinde til API'et:", ex)
         return None
+
+def hent_tal_fra_random_org(antal, maks):
+    """Henter et antal tilfaeldige heltal i [1, maks] fra RANDOM.ORG."""
+    parametre = {
+        "num": antal,
+        "min": 1,
+        "max": maks,
+        "col": 1,
+        "base": 10,
+        "format": "plain",
+        "rnd": "new",
+    }
+    try:
+        response = requests.get(
+            RANDOM_ORG_URL,
+            params=parametre,
+            headers={"User-Agent": "RollPlay-Pi"},
+            timeout=10,
+        )
+    except requests.exceptions.RequestException as ex:
+        raise RuntimeError(f"Kunne ikke kontakte RANDOM.ORG: {ex}") from ex
+
+    # RANDOM.ORG svarer med 503 og en forklaring, fx naar kvoten er brugt op
+    if response.status_code != 200:
+        raise RuntimeError(
+            f"RANDOM.ORG svarede med status {response.status_code}: {response.text.strip()}"
+        )
+
+    try:
+        tal = [int(linje) for linje in response.text.split()]
+    except ValueError as ex:
+        raise RuntimeError(
+            f"RANDOM.ORG returnerede ikke heltal: {response.text.strip()!r}"
+        ) from ex
+
+    if len(tal) != antal or any(not 1 <= t <= maks for t in tal):
+        raise RuntimeError(f"RANDOM.ORG returnerede ugyldige terningekast: {tal}")
+
+    return tal
+
+def kast_terninger(terningesider):
+    """Kaster alle spillets terninger via RANDOM.ORG, i samme raekkefoelge som terningerne.
+
+    Terninger med samme antal sider hentes i en enkelt forespoergsel.
+    """
+    kast_per_sideantal = {
+        sider: iter(hent_tal_fra_random_org(terningesider.count(sider), sider))
+        for sider in sorted(set(terningesider))
+    }
+    return [next(kast_per_sideantal[sider]) for sider in terningesider]
 
 def send_slag_til_api(spil_id, spiller, slag):
     """Sender et terningeslag til DiceRollController, knyttet til et bestemt spil"""
@@ -204,12 +265,21 @@ while True:
             time.sleep(0.1)
             continue
 
+        spil_id, terningesider = spil
+        try:
+            slag = kast_terninger(terningesider)
+        except RuntimeError as ex:
+            # Kastet taeller ikke; samme spiller kan ryste igen
+            print("Kunne ikke kaste terningerne:", ex)
+            nulstil = sense.get_accelerometer_raw()
+            px, py, pz = nulstil['x'], nulstil['y'], nulstil['z']
+            time.sleep(1.0)
+            continue
+
         if spiller == 1:
             runde_spil = spil
 
-        spil_id, terningesider = spil
         farve = ROED if spiller == 1 else BLAA
-        slag = [random.randint(1, sider) for sider in terningesider]
         kast_i_runden[spiller] = slag
 
         print("Spiller " + str(spiller) + " slog: " + str(slag))
