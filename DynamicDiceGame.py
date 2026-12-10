@@ -243,9 +243,6 @@ while True:
                     f"og faar {rundepoint} point."
                 )
                 print(f"Samlet score: Spiller 1: {point_spiller_1}, Spiller 2: {point_spiller_2}")
-                sense.show_message(
-                    f"P1 +{rundepoint}", text_colour=ROED, scroll_speed=0.1
-                )
             elif vinder == 2:
                 point_spiller_2 += rundepoint
                 print(
@@ -253,9 +250,6 @@ while True:
                     f"og faar {rundepoint} point."
                 )
                 print(f"Samlet score: Spiller 1: {point_spiller_1}, Spiller 2: {point_spiller_2}")
-                sense.show_message(
-                    f"P2 +{rundepoint}", text_colour=BLAA, scroll_speed=0.1
-                )
             else:
                 print(
                     f"Uafgjort ({sum_spiller_1}-{sum_spiller_2}); "
