@@ -79,6 +79,9 @@ def hent_aktivt_spil():
 
         # Det nyeste spil er det med hoejest id.
         aktivt_spil = max(spil_med_id, key=lambda s: s["id"])
+        if aktivt_spil.get("stoppedAt"):
+            print(f"Spil {aktivt_spil['id']} er afsluttet - opret et nyt spil i frontend'en.")
+            return None
         if not isinstance(aktivt_spil.get("numberOfDice"), list):
             print("Spillet fra API'et har ugyldige terningedata.")
             return None
@@ -176,7 +179,10 @@ def kast_terninger(terningesider):
     return [next(kast_per_sideantal[sider]) for sider in terningesider]
 
 def send_slag_til_api(spil_id, spiller, slag):
-    """Sender et terningeslag til DiceRollController, knyttet til et bestemt spil"""
+    """Sender et terningeslag til DiceRollController, knyttet til et bestemt spil.
+
+    Returnerer False, hvis API'et afviser kastet, fordi spillet er stoppet.
+    """
     payload = {
         "diceGameId": spil_id,
         "playerNumber": spiller,
@@ -186,10 +192,14 @@ def send_slag_til_api(spil_id, spiller, slag):
         response = requests.post(DICEROLL_URL, json=payload, timeout=5, verify=False)
         if response.status_code == 201:
             print("Gemt i API (201 Created):", response.json())
+        elif response.status_code == 400 and "stoppet" in response.text:
+            print("Spillet er afsluttet i frontend'en - kastet blev ikke gemt.")
+            return False
         else:
             print(f"API svarede med status {response.status_code}: {response.text}")
     except requests.exceptions.RequestException as ex:
         print("Kunne ikke forbinde til API'et:", ex)
+    return True
 
 def beregn_rundepoint(kast_i_runden):
     """Giver rundens samlede antal oejne til spilleren med den hoejeste sum.
@@ -262,11 +272,25 @@ while True:
 
         print(navne[spiller] + " slog: " + str(slag))
 
+        spillet_koerer = True
         for terning_nr, vaerdi in enumerate(slag, start=1):
             print(navne[spiller] + ", terning " + str(terning_nr) + ": " + str(vaerdi))
-            send_slag_til_api(spil_id, spiller, vaerdi)
+            spillet_koerer = send_slag_til_api(spil_id, spiller, vaerdi)
+            if not spillet_koerer:
+                break
             tegn_terning(vaerdi, farve)
             time.sleep(2.0)
+
+        if not spillet_koerer:
+            kast_i_runden = {}
+            runde_spil = None
+            spiller = 1
+            sense.clear()
+            print("\nOpret et nyt spil i frontend'en, og bevaeg den virtuelle Pi for at starte.")
+            nulstil = sense.get_accelerometer_raw()
+            px, py, pz = nulstil['x'], nulstil['y'], nulstil['z']
+            time.sleep(0.1)
+            continue
 
         if spiller == len(navne):
             vinder, rundepoint, summer = beregn_rundepoint(kast_i_runden)
