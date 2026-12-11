@@ -19,14 +19,12 @@ RANDOM_ORG_URL = "https://www.random.org/integers/"
 # Samme terningetyper som frontend'en tilbyder (DICE_SIDE_OPTIONS i src/game/rolls.js)
 TILLADTE_TERNINGESIDER = (4, 6, 8, 10, 12, 20)
 
-# Farve paa LED-skaermen pr. spiller; spiller 7 faar samme farve som spiller 1 osv.
+# Farve paa LED-skaermen pr. spiller; et spil har hoejst 4 spillere (samme farver som frontend'en)
 SPILLERFARVER = (
     (255, 0, 0),     # Spiller 1: roed
     (0, 100, 255),   # Spiller 2: blaa
     (0, 200, 0),     # Spiller 3: groen
     (255, 200, 0),   # Spiller 4: gul
-    (180, 0, 255),   # Spiller 5: lilla
-    (255, 100, 0),   # Spiller 6: orange
 )
 
 def spillerfarve(spiller):
